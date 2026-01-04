@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive MOSFET Explainer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111827;
+            font-family: 'Inter', sans-serif;
+            color: white;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Buttons & Interaction */
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* Header */
+        header {
+            padding: 1.5rem 2rem;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #60a5fa;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Help Button */
+        .help-btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(37, 99, 235, 0.5);
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .help-btn:hover { transform: scale(1.1); background: #3b82f6; }
+
+        /* Controls */
+        #controls {
+            padding: 2rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            align-items: flex-end;
+            background: linear-gradient(to top, rgba(0,0,0,0.95), transparent);
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            background: rgba(31, 41, 55, 0.9);
+            backdrop-filter: blur(8px);
+            padding: 1rem;
+            border-radius: 1rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            min-width: 180px;
+        }
+
+        .control-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9ca3af;
+            font-weight: 600;
+            margin-bottom: 0.2rem;
+        }
+
+        button {
+            background: #374151;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 0.6rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+        }
+
+        button:hover { background: #4b5563; }
+        
+        button.active {
+            background: #2563eb;
+            border-color: #60a5fa;
+            box-shadow: 0 0 15px rgba(37, 99, 235, 0.4);
+        }
+
+        /* Type Switch */
+        .type-switch {
+            display: flex;
+            background: #1f2937;
+            border-radius: 0.5rem;
+            padding: 4px;
+            margin-bottom: 10px;
+        }
+        .type-option {
+            flex: 1;
+            text-align: center;
+            padding: 6px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: 0.3s;
+        }
+        .type-option.selected.nmos { background: #f59e0b; color: black; } /* Orange */
+        .type-option.selected.pmos { background: #3b82f6; color: white; } /* Blue */
+
+        /* Info Panel */
+        #info-panel {
+            position: absolute;
+            top: 100px;
+            right: 2rem;
+            width: 320px;
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(12px);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border-left: 4px solid #f59e0b;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        #state-title { font-size: 1.2rem; font-weight: 700; color: #fbbf24; margin-bottom: 0.5rem; }
+        #state-desc { font-size: 0.95rem; line-height: 1.5; color: #d1d5db; }
+
+        /* Help Modal */
+        #help-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: #1f2937;
+            width: 90%;
+            max-width: 600px;
+            max-height: 85vh;
+            overflow-y: auto;
+            border-radius: 1rem;
+            padding: 2rem;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            color: #9ca3af;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .guide-section { margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem; }
+        .guide-section h3 { color: #60a5fa; margin-bottom: 0.5rem; margin-top: 0; }
+        .guide-section p { color: #d1d5db; line-height: 1.6; font-size: 0.95rem; }
+        .legend-item { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .color-box { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+
+        /* 3D Labels */
+        .label {
+            color: #fff;
+            text-shadow: 0 2px 4px black;
+            font-family: 'Inter', sans-serif;
+            padding: 4px 8px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 6px;
+            font-size: 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            #info-panel {
+                position: relative;
+                top: auto; right: auto;
+                width: auto;
+                margin: 1rem;
+                border-left: none;
+                border-top: 4px solid #f59e0b;
+            }
+            #controls { padding: 1rem; }
+            .control-group { width: 100%; box-sizing: border-box; }
+        }
+    </style>
+    <!-- Three.js Dependencies -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <header class="interactive">
+            <h1>MOSFET Visualization</h1>
+            <button class="help-btn" onclick="toggleHelp()">?</button>
+        </header>
+
+        <div id="info-panel" class="interactive">
+            <div id="state-title">State 1: Cutoff</div>
+            <div id="state-desc">
+                The transistor is OFF. The Gate voltage is too low, so no electrical "bridge" is formed. Current cannot flow from Source to Drain.
+                <br><br>
+                <strong>Analogy:</strong> Like a completely closed water faucet.
+            </div>
+        </div>
+
+        <div id="controls" class="interactive">
+            
+            <div class="control-group">
+                <div class="control-title">Device Type</div>
+                <div class="type-switch">
+                    <div class="type-option selected nmos" onclick="setType('n')" id="btn-nmos">nMOS</div>
+                    <div class="type-option" onclick="setType('p')" id="btn-pmos">pMOS</div>
+                </div>
+                <button onclick="toggleParticles()">Toggle Particles</button>
+                <button onclick="resetCamera()">Reset Camera</button>
+            </div>
+
+            <div class="control-group">
+                <div class="control-title">Operation Modes</div>
+                <button class="active" id="btn-cutoff" onclick="setMode('cutoff')">1. Cutoff (OFF)</button>
+                <button id="btn-linear" onclick="setMode('linear')">2. Linear (Flowing)</button>
+                <button id="btn-saturation" onclick="setMode('saturation')">3. Saturation (Max)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" onclick="if(event.target === this) toggleHelp()">
+        <div class="modal-content interactive">
+            <button class="close-modal" onclick="toggleHelp()">×</button>
+            <h2>Beginner's Guide: How does it work?</h2>
+            
+            <div class="guide-section">
+                <h3>What is a Transistor?</h3>
+                <p>A transistor is a tiny "electric faucet". It is the brain of every computer and phone. Instead of water, it controls the flow of electricity. Its goal is simple: <strong>Connect or Disconnect</strong> the current on command.</p>
+            </div>
+
+            <div class="guide-section">
+                <h3>The Parts (Legend)</h3>
+                <div class="legend-item"><div class="color-box" style="background:#4b5563"></div><span><strong>Gate:</strong> The faucet handle. Apply voltage here to open the flow.</span></div>
+                <div class="legend-item"><div class="color-box" style="background:#f97316"></div><span><strong>Source & Drain:</strong> The pipe entry and exit for electricity.</span></div>
+                <div class="legend-item"><div class="color-box" style="background:#3b82f6"></div><span><strong>Substrate (Body):</strong> The silicon foundation everything sits on.</span></div>
+                <div class="legend-item"><div class="color-box" style="background:#facc15"></div><span><strong>Channel:</strong> The yellow "bridge" that forms when ON. Current flows through here.</span></div>
+            </div>
+
+            <div class="guide-section">
+                <h3>nMOS vs. pMOS</h3>
+                <p>There are two types of "faucets":</p>
+                <ul>
+                    <li><strong>nMOS (Standard):</strong> Opens with <strong>Positive</strong> voltage ("1"). Uses Electrons (Negative charge).</li>
+                    <li><strong>pMOS (Opposite):</strong> Opens with <strong>Negative/Low</strong> voltage ("0"). Uses "Holes" (Positive charge).</li>
+                </ul>
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button onclick="toggleHelp()" style="width: 100%; background: #2563eb; padding: 1rem;">Got it, let's start!</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // Global Variables
+        let scene, camera, renderer, labelRenderer, controls;
+        let particles = [];
+        let mosfetGroup;
+        
+        // System State
+        let state = {
+            mode: 'cutoff', // cutoff, linear, saturation
+            type: 'n',      // n, p
+            showParticles: true
+        };
+
+        // Accessors
+        const meshes = {
+            channel: null,
+            gate: null,
+            electrons: new THREE.Group()
+        };
+
+        // Colors
+        const colors = {
+            nType: 0xf97316, // Orange
+            pType: 0x3b82f6, // Blue
+            metal: 0x9ca3af, // Grey
+            poly: 0x4b5563,  // Dark Grey
+            oxide: 0xa5f3fc, // Light Blue Transparent
+            channelN: 0xfacc15, // Yellow
+            channelP: 0xf472b6, // Pink
+            electron: 0xffff00, // Yellow
+            hole: 0xffffff      // White
+        };
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x111827);
+            scene.fog = new THREE.Fog(0x111827, 15, 50);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(8, 6, 8);
+
+            // Renderers
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            labelRenderer = new CSS2DRenderer();
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.domElement.style.position = 'absolute';
+            labelRenderer.domElement.style.top = '0px';
+            labelRenderer.domElement.style.pointerEvents = 'none';
+            document.getElementById('canvas-container').appendChild(labelRenderer.domElement);
+
+            // Controls (Free 360 rotation)
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 4;
+            controls.maxDistance = 40;
+            // Unrestricted polar angles
+            controls.minPolarAngle = 0; 
+            controls.maxPolarAngle = Math.PI; 
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(5, 10, 5);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+            const rimLight = new THREE.DirectionalLight(0x4f46e5, 0.8);
+            rimLight.position.set(-5, 2, -5);
+            scene.add(rimLight);
+
+            // Build
+            buildScene();
+
+            // Events
+            window.addEventListener('resize', onWindowResize);
+            
+            // Expose logic to HTML
+            window.setType = setType;
+            window.setMode = setMode;
+            window.toggleParticles = toggleParticles;
+            window.resetCamera = resetCamera;
+            window.toggleHelp = toggleHelp;
+
+            animate();
+        }
+
+        // Rebuild scene when type changes
+        function buildScene() {
+            if (mosfetGroup) scene.remove(mosfetGroup);
+            if (meshes.electrons) scene.remove(meshes.electrons);
+            
+            // Clear labels
+            const oldLabels = document.querySelectorAll('.label');
+            oldLabels.forEach(el => el.remove());
+
+            createMOSFET();
+            createParticles();
+            
+            // Apply current state visuals
+            setMode(state.mode);
+        }
+
+        function createBox(w, h, d, color, x, y, z, opacity = 1) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mat = new THREE.MeshStandardMaterial({
+                color: color, roughness: 0.4, metalness: 0.1,
+                transparent: opacity < 1, opacity: opacity
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        function createLabel(text, x, y, z) {
+            const div = document.createElement('div');
+            div.className = 'label';
+            div.textContent = text;
+            const label = new CSS2DObject(div);
+            label.position.set(x, y, z);
+            return label;
+        }
+
+        function createMOSFET() {
+            mosfetGroup = new THREE.Group();
+            const isN = state.type === 'n';
+
+            // Colors
+            const substrateColor = isN ? colors.pType : colors.nType;
+            const terminalColor = isN ? colors.nType : colors.pType;
+            const channelColor = isN ? colors.channelN : colors.channelP;
+            
+            // Labels
+            const subText = isN ? "Substrate (P-Type)" : "Substrate (N-Type)";
+            const termText = isN ? "N+" : "P+";
+
+            // 1. Substrate
+            const substrate = createBox(8, 1, 4, substrateColor, 0, -0.5, 0);
+            substrate.add(createLabel(subText, 0, -0.6, 2.2));
+            mosfetGroup.add(substrate);
+
+            // 2. Source
+            const source = createBox(2, 1.2, 4, terminalColor, -3, 0, 0);
+            source.add(createLabel(`Source (${termText})`, -3, 0.7, 2.2));
+            const sContact = createBox(1, 0.4, 3, colors.metal, -3, 0.8, 0);
+            source.add(sContact);
+            mosfetGroup.add(source);
+
+            // 3. Drain
+            const drain = createBox(2, 1.2, 4, terminalColor, 3, 0, 0);
+            drain.add(createLabel(`Drain (${termText})`, 3, 0.7, 2.2));
+            const dContact = createBox(1, 0.4, 3, colors.metal, 3, 0.8, 0);
+            drain.add(dContact);
+            mosfetGroup.add(drain);
+
+            // 4. Oxide
+            const oxide = createBox(4, 0.1, 4, colors.oxide, 0, 0.05, 0, 0.6);
+            oxide.add(createLabel("Oxide (SiO2)", 0, 0.2, -2.2));
+            mosfetGroup.add(oxide);
+
+            // 5. Gate
+            const gate = createBox(4, 0.5, 3.5, colors.poly, 0, 0.4, 0);
+            gate.add(createLabel("Gate", 0, 0.7, 0));
+            meshes.gate = gate;
+            mosfetGroup.add(gate);
+
+            // 6. Channel
+            const chanGeo = new THREE.BoxGeometry(4, 0.15, 4);
+            chanGeo.parameters.widthSegments = 10;
+            const chanMat = new THREE.MeshStandardMaterial({
+                color: channelColor, emissive: channelColor, emissiveIntensity: 0.6,
+                transparent: true, opacity: 0
+            });
+            meshes.channel = new THREE.Mesh(chanGeo, chanMat);
+            meshes.channel.position.set(0, 0, 0);
+            mosfetGroup.add(meshes.channel);
+
+            // Base
+            mosfetGroup.add(createBox(10, 0.1, 6, 0x000000, 0, -1.1, 0));
+
+            scene.add(mosfetGroup);
+        }
+
+        function createParticles() {
+            meshes.electrons = new THREE.Group();
+            particles = [];
+            
+            const isN = state.type === 'n';
+            const pColor = isN ? colors.electron : colors.hole;
+            const geo = new THREE.SphereGeometry(0.08, 8, 8);
+            const mat = new THREE.MeshBasicMaterial({ color: pColor });
+
+            for (let i = 0; i < 150; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.userData = {
+                    offsetZ: (Math.random() - 0.5) * 3.5,
+                    progress: Math.random(),
+                    speed: 0
+                };
+                p.visible = false;
+                meshes.electrons.add(p);
+                particles.push(p);
+            }
+            scene.add(meshes.electrons);
+        }
+
+        // --- Logic ---
+
+        function setType(type) {
+            if (state.type === type) return;
+            state.type = type;
+            
+            // UI Update
+            document.querySelectorAll('.type-option').forEach(el => el.classList.remove('selected'));
+            document.getElementById(type === 'n' ? 'btn-nmos' : 'btn-pmos').classList.add('selected');
+            
+            buildScene();
+            updateTextContent();
+        }
+
+        function setMode(mode) {
+            state.mode = mode;
+            
+            // Button Update
+            document.querySelectorAll('#controls button').forEach(b => b.classList.remove('active'));
+            const btnId = 'btn-' + mode;
+            const btn = document.getElementById(btnId);
+            if(btn) btn.classList.add('active');
+
+            // Visualization Physics
+            let opacity = 0;
+            let shape = 'flat';
+            let speed = 0;
+
+            if (mode === 'linear') {
+                opacity = 0.8;
+                speed = 0.05;
+            } else if (mode === 'saturation') {
+                opacity = 0.8;
+                shape = 'pinch';
+                speed = 0.15;
+            }
+
+            // Update Channel
+            if (meshes.channel) {
+                meshes.channel.material.opacity = opacity;
+                updateChannelShape(shape);
+            }
+
+            // Update Particles
+            particles.forEach(p => {
+                p.userData.speed = speed;
+                p.visible = state.showParticles && speed > 0;
+            });
+
+            updateTextContent();
+        }
+
+        function updateChannelShape(shape) {
+            const geo = meshes.channel.geometry;
+            const pos = geo.attributes.position;
+            const vec = new THREE.Vector3();
+
+            for (let i = 0; i < pos.count; i++) {
+                vec.fromBufferAttribute(pos, i);
+                
+                // Reset Height
+                let targetY = (vec.y > 0) ? 0.075 : -0.075;
+
+                // Pinch-off Effect near Drain
+                if (shape === 'pinch') {
+                    // Drain is at positive X (3)
+                    if (vec.x > 0 && vec.y > 0) {
+                        const factor = vec.x / 2.0; 
+                        targetY = 0.075 - (factor * 0.14);
+                    }
+                }
+                pos.setY(i, targetY);
+            }
+            pos.needsUpdate = true;
+            geo.computeVertexNormals();
+        }
+
+        function updateTextContent() {
+            const titleEl = document.getElementById('state-title');
+            const descEl = document.getElementById('state-desc');
+            const isN = state.type === 'n';
+
+            let title = "", desc = "";
+            const vGate = isN ? "High (+)" : "Low (-)";
+            const carrier = isN ? "electrons" : "holes";
+
+            if (state.mode === 'cutoff') {
+                title = "State 1: Cutoff";
+                desc = `The transistor is <strong>OFF</strong>. The Gate voltage is not ${vGate} enough to attract ${carrier} and form a channel. <br>Result: Complete disconnect between Source and Drain.`;
+            } else if (state.mode === 'linear') {
+                title = "State 2: Linear";
+                desc = `The transistor is <strong>ON</strong> and acting like a resistor. A uniform channel connects the two sides. As voltage increases across the device, current increases linearly.`;
+            } else if (state.mode === 'saturation') {
+                title = "State 3: Saturation";
+                desc = `The transistor is at <strong>Maximum Current</strong>. Notice the triangular channel shape - it is pinched off at the end. The current stabilizes and remains constant.`;
+            }
+
+            titleEl.innerHTML = title;
+            descEl.innerHTML = desc;
+            
+            // Panel Border Color Update
+            const panel = document.getElementById('info-panel');
+            panel.style.borderLeftColor = isN ? '#f59e0b' : '#3b82f6';
+        }
+
+        function toggleParticles() {
+            state.showParticles = !state.showParticles;
+            setMode(state.mode);
+        }
+
+        function resetCamera() {
+            camera.position.set(8, 6, 8);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        function toggleHelp() {
+            const el = document.getElementById('help-modal');
+            el.style.display = (el.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Particle Animation
+            if (state.showParticles && particles[0] && particles[0].userData.speed > 0) {
+                particles.forEach(p => {
+                    p.userData.progress += p.userData.speed * 0.1;
+                    if (p.userData.progress > 1) p.userData.progress = 0;
+
+                    // Flow from Source to Drain (Visual direction remains consistent)
+                    const startX = -3; 
+                    const endX = 3;
+                    
+                    p.position.x = startX + (endX - startX) * p.userData.progress;
+                    p.position.y = 0;
+                    p.position.z = p.userData.offsetZ;
+                    
+                    p.visible = true;
+                });
+            }
+
+            // Channel Glow Pulse
+            if (meshes.channel && state.mode !== 'cutoff') {
+                meshes.channel.material.emissiveIntensity = 0.6 + Math.sin(Date.now() * 0.003) * 0.1;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
